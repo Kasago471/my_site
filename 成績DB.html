@@ -1,0 +1,1275 @@
+﻿<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>集計管理</title>
+    <!-- グラフ描画用ライブラリ -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #f8f9fa;
+            color: #333;
+        }
+        header {
+            background: #fff;
+            padding: 10px 16px;
+            border-bottom: 1px solid #e2e8f0;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        header h1 {
+            font-size: 1.05rem;
+            color: #1a202c;
+        }
+        .header-controls {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .dataset-selector {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .dataset-selector select {
+            height: 30px;
+            font-size: 0.8rem;
+            padding: 2px 4px;
+            border-radius: 4px;
+            border: 1px solid #cbd5e0;
+            background-color: #f8f9fa;
+            font-weight: bold;
+            color: #2b6cb0;
+        }
+        .header-btn {
+            height: 30px;
+            padding: 0 8px;
+            font-size: 0.75rem;
+            background: #edf2f7;
+            border: 1px solid #cbd5e0;
+            border-radius: 4px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #2d3748;
+        }
+        .header-btn:active {
+            background: #e2e8f0;
+        }
+        .header-btn.danger {
+            color: #e53e3e;
+            border-color: #feb2b2;
+            background: #fff5f5;
+        }
+        .header-btn.danger:active {
+            background: #fed7d7;
+        }
+        .card {
+            background: #fff;
+            border-radius: 8px;
+            padding: 14px;
+            margin-bottom: 14px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+        h2 {
+            font-size: 0.95rem;
+            margin-bottom: 10px;
+            color: #2d3748;
+        }
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .input-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        label {
+            font-size: 0.75rem;
+            color: #718096;
+            margin-bottom: 4px;
+            display: block;
+        }
+        select, input[type="text"], input[type="number"] {
+            width: 100%;
+            height: 40px;
+            padding: 8px 10px;
+            font-size: 0.95rem;
+            border: 1px solid #cbd5e0;
+            border-radius: 6px;
+            background-color: #fff;
+        }
+        .btn-group {
+            display: flex;
+            gap: 8px;
+            margin-top: 4px;
+        }
+        .btn {
+            flex: 1;
+            height: 42px;
+            background-color: #3182ce;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .btn:active {
+            background-color: #2b6cb0;
+        }
+        .btn-cancel {
+            background-color: #a0aec0;
+            display: none;
+        }
+        .btn-secondary {
+            background-color: #718096;
+            height: 36px;
+            font-size: 0.85rem;
+        }
+        .table-responsive {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8rem;
+            white-space: nowrap;
+        }
+        th, td {
+            border: 1px solid #e2e8f0;
+            padding: 8px;
+            text-align: center;
+        }
+        th {
+            background-color: #edf2f7;
+            font-weight: 600;
+        }
+        .history-item {
+            border-bottom: 1px solid #edf2f7;
+            padding: 10px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.85rem;
+        }
+        .history-item:last-child {
+            border-bottom: none;
+        }
+        .history-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .history-memo {
+            font-size: 0.75rem;
+            color: #718096;
+        }
+        .history-actions {
+            display: flex;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .edit-btn {
+            background: #38a169;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            padding: 5px 10px;
+            font-size: 0.75rem;
+            cursor: pointer;
+        }
+        .delete-btn {
+            background: #e53e3e;
+            color: #fff;
+            border: none;
+            border-radius: 4px;
+            padding: 5px 10px;
+            font-size: 0.75rem;
+            cursor: pointer;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            margin-top: 8px;
+        }
+
+        /* モバイル向けレイアウト */
+        @media (max-width: 767px) {
+            body {
+                padding-bottom: 70px;
+            }
+            .tab-content {
+                display: none;
+                padding: 12px;
+            }
+            .tab-content.active {
+                display: block;
+            }
+            nav.tab-bar {
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                width: 100%;
+                height: 56px;
+                background: #fff;
+                border-top: 1px solid #e2e8f0;
+                display: flex;
+                z-index: 100;
+            }
+            .tab-btn {
+                flex: 1;
+                background: none;
+                border: none;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                align-items: center;
+                font-size: 0.75rem;
+                color: #718096;
+                cursor: pointer;
+                gap: 2px;
+            }
+            .tab-btn.active {
+                color: #3182ce;
+                font-weight: bold;
+            }
+            .desktop-only-history {
+                display: none;
+            }
+        }
+
+        /* PC向けレイアウト */
+        @media (min-width: 768px) {
+            body {
+                padding-bottom: 24px;
+            }
+            nav.tab-bar {
+                display: none;
+            }
+            main.layout-container {
+                display: grid;
+                grid-template-columns: 380px 1fr;
+                gap: 20px;
+                padding: 20px;
+                max-width: 1440px;
+                margin: 0 auto;
+            }
+            .tab-content {
+                display: block !important;
+                padding: 0;
+            }
+            .col-left {
+                display: flex;
+                flex-direction: column;
+            }
+            .col-right {
+                display: flex;
+                flex-direction: column;
+                gap: 20px;
+            }
+            .charts-grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 16px;
+            }
+            .recent-history-card {
+                display: none;
+            }
+            .desktop-only-history {
+                display: block;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>集計メイン</h1>
+    <div class="header-controls">
+        <div class="dataset-selector">
+            <select id="datasetSelect" onchange="onDatasetChange()"></select>
+            <button type="button" class="header-btn" onclick="addNewDataset()" title="データ群を追加">＋</button>
+            <button type="button" class="header-btn" onclick="renameDataset()" title="名前変更">改名</button>
+        </div>
+        <button type="button" class="header-btn" onclick="exportBackup()" title="全データをJSONファイルとして保存">保存</button>
+        <button type="button" class="header-btn" onclick="document.getElementById('backupFileInput').click()" title="保存したファイルから復元">復元</button>
+        <input type="file" id="backupFileInput" accept=".json" style="display: none;" onchange="importBackup(event)">
+        <button type="button" class="header-btn danger" onclick="resetApp()" title="すべてのデータを消去して初期化">初期化</button>
+    </div>
+</header>
+
+<main class="layout-container">
+    <!-- 左カラム -->
+    <div class="col-left">
+        <section id="tab-record" class="tab-content active">
+            <div class="card" id="formCard">
+                <h2 id="formTitle">試合結果を入力</h2>
+                <div class="form-group">
+                    <div class="input-row">
+                        <div>
+                            <label>先 / 後</label>
+                            <select id="inputB">
+                                <option value="先">先</option>
+                                <option value="後">後</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label>勝敗</label>
+                            <select id="inputE">
+                                <option value="〇">〇</option>
+                                <option value="×">×</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="input-row">
+                        <div>
+                            <label>自分 (C列)</label>
+                            <input type="text" id="inputC" list="masterListOptions" placeholder="デッキ・キャラ">
+                        </div>
+                        <div>
+                            <label>相手 (D列)</label>
+                            <input type="text" id="inputD" list="masterListOptions" placeholder="相手の項目">
+                        </div>
+                    </div>
+                    <div>
+                        <label>レート / ポイント (任意)</label>
+                        <input type="number" id="inputG" placeholder="例: 1500 (未入力時は勝率推移)">
+                    </div>
+                    <div>
+                        <label>備考 / メモ (任意)</label>
+                        <input type="text" id="inputMemo" placeholder="例: プレミ注意、〇〇採用型 など">
+                    </div>
+                    <datalist id="masterListOptions"></datalist>
+                    <div class="btn-group">
+                        <button type="button" class="btn" id="submitBtn" onclick="submitData()">記録を追加</button>
+                        <button type="button" class="btn btn-cancel" id="cancelBtn" onclick="cancelEdit()">キャンセル</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card recent-history-card">
+                <h2>直近の記録 (最新5件)</h2>
+                <div id="recentHistoryList"></div>
+            </div>
+        </section>
+
+        <section id="tab-history" class="tab-content">
+            <div class="card">
+                <h2>全対戦履歴</h2>
+                <div id="fullHistoryListMobile"></div>
+            </div>
+        </section>
+    </div>
+
+    <!-- 右カラム -->
+    <div class="col-right">
+        <section id="tab-stats" class="tab-content">
+            <div class="card">
+                <h2>集計条件の選択</h2>
+                <div class="input-row">
+                    <div>
+                        <label>自分 (C列)</label>
+                        <select id="filterSelectC" onchange="onFilterChange()">
+                            <option value="">(すべて)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>相手 (D列)</label>
+                        <select id="filterSelectD" onchange="onFilterChange()">
+                            <option value="">(すべて)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>全体成績 <span id="statsConditionText" style="font-weight: normal; font-size: 0.8rem; color: #718096;"></span></h2>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>数</th>
+                                <th>先</th>
+                                <th>後</th>
+                                <th>先率</th>
+                                <th>先勝率</th>
+                                <th>後勝率</th>
+                                <th>勝率</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td id="resJ3">-</td>
+                                <td id="resK3">-</td>
+                                <td id="resL3">-</td>
+                                <td id="resM3">-</td>
+                                <td id="resN3">-</td>
+                                <td id="resO3">-</td>
+                                <td id="resP3">-</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2 id="detailTableTitle">相手別成績</h2>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th id="detailHeaderCol">相手</th>
+                                <th>数</th>
+                                <th>先</th>
+                                <th>後</th>
+                                <th>先率</th>
+                                <th>先勝率</th>
+                                <th>後勝率</th>
+                                <th>勝率</th>
+                            </tr>
+                        </thead>
+                        <tbody id="detailTableBody">
+                            <tr><td colspan="8">データがありません</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-charts" class="tab-content">
+            <div class="card">
+                <h2>分析範囲の指定 (B2・C2相当)</h2>
+                <div class="input-row" style="margin-bottom: 8px;">
+                    <div>
+                        <label>開始試合 (B2)</label>
+                        <input type="number" id="rangeStart" placeholder="1" min="1" oninput="updateCharts()">
+                    </div>
+                    <div>
+                        <label>終了試合 (C2)</label>
+                        <input type="number" id="rangeEnd" placeholder="最新" min="1" oninput="updateCharts()">
+                    </div>
+                </div>
+                <button type="button" class="btn btn-secondary" onclick="resetRange()">全期間を表示</button>
+            </div>
+
+            <div class="charts-grid">
+                <div class="card">
+                    <h2>相手分布 (円グラフ: 5%以下はその他)</h2>
+                    <div class="chart-container" style="height: 260px;">
+                        <canvas id="pieChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2>推移 (折れ線グラフ)</h2>
+                    <div class="chart-container" style="height: 260px;">
+                        <canvas id="lineChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="desktop-only-history">
+            <div class="card">
+                <h2>対戦履歴一覧</h2>
+                <div id="fullHistoryListDesktop"></div>
+            </div>
+        </section>
+    </div>
+</main>
+
+<nav class="tab-bar">
+    <button type="button" class="tab-btn active" onclick="switchTab('record', '対戦記録')">
+        <span>📝</span>
+        <span>記録</span>
+    </button>
+    <button type="button" class="tab-btn" onclick="switchTab('stats', '成績集計')">
+        <span>📊</span>
+        <span>成績</span>
+    </button>
+    <button type="button" class="tab-btn" onclick="switchTab('charts', 'グラフ分析')">
+        <span>📈</span>
+        <span>グラフ</span>
+    </button>
+    <button type="button" class="tab-btn" onclick="switchTab('history', '全履歴')">
+        <span>📋</span>
+        <span>履歴</span>
+    </button>
+</nav>
+
+<script>
+const STORAGE_KEY_DATASETS = "battle_app_datasets_index";
+const STORAGE_KEY_CURRENT_DATASET = "battle_app_current_dataset";
+
+let datasets = ["メイン"];
+let currentDataset = "メイン";
+
+let records = [];
+let masterList = new Set();
+let editingIndex = null;
+
+let pieChartInstance = null;
+let lineChartInstance = null;
+
+const paleColors = [
+    'rgb(174, 214, 241)',
+    'rgb(169, 223, 191)',
+    'rgb(249, 208, 156)',
+    'rgb(245, 183, 177)',
+    'rgb(215, 189, 226)',
+    'rgb(174, 214, 214)',
+    'rgb(250, 215, 160)',
+    'rgb(191, 217, 164)',
+    'rgb(213, 196, 161)',
+    'rgb(210, 180, 200)'
+];
+const otherColor = '#cbd5e0';
+
+// ---- バックアップ・復元・初期化機能 ----
+function exportBackup() {
+    const backupObj = {
+        version: "1.0",
+        exportDate: new Date().toISOString(),
+        datasets: datasets,
+        currentDataset: currentDataset,
+        data: {}
+    };
+
+    datasets.forEach(ds => {
+        const recKey = `battle_records_${ds}`;
+        const masterKey = `battle_master_${ds}`;
+        backupObj.data[ds] = {
+            records: JSON.parse(localStorage.getItem(recKey) || "[]"),
+            master: JSON.parse(localStorage.getItem(masterKey) || "[]")
+        };
+    });
+
+    const blob = new Blob([JSON.stringify(backupObj, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const d = new Date();
+    const dateStr = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+    a.href = url;
+    a.download = `対戦データバックアップ_${dateStr}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+function importBackup(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            const backupObj = JSON.parse(e.target.result);
+            if (!backupObj.datasets || !backupObj.data) {
+                alert("バックアップファイルの形式が正しくありません。");
+                return;
+            }
+
+            if (!confirm("現在のデータをバックアップファイルの内容で上書き復元しますか？")) {
+                event.target.value = "";
+                return;
+            }
+
+            // データ復元
+            datasets = backupObj.datasets;
+            currentDataset = backupObj.currentDataset || datasets[0];
+
+            localStorage.setItem(STORAGE_KEY_DATASETS, JSON.stringify(datasets));
+            localStorage.setItem(STORAGE_KEY_CURRENT_DATASET, currentDataset);
+
+            datasets.forEach(ds => {
+                if (backupObj.data[ds]) {
+                    localStorage.setItem(`battle_records_${ds}`, JSON.stringify(backupObj.data[ds].records || []));
+                    localStorage.setItem(`battle_master_${ds}`, JSON.stringify(backupObj.data[ds].master || []));
+                }
+            });
+
+            alert("復元が完了しました。");
+            renderDatasetSelector();
+            onDatasetChange();
+        } catch (err) {
+            console.error(err);
+            alert("ファイルの読み込みに失敗しました。");
+        }
+        event.target.value = "";
+    };
+    reader.readAsText(file);
+}
+
+function resetApp() {
+    const check = confirm("すべての対戦データ、履歴、データ群が完全に消去されます。\n本当によろしいですか？\n※事前に「保存」でバックアップしておくことをお勧めします。");
+    if (!check) return;
+
+    const doubleCheck = prompt("完全に初期化する場合は「初期化」と入力してください:");
+    if (doubleCheck !== "初期化") {
+        alert("初期化を中止しました。");
+        return;
+    }
+
+    localStorage.clear();
+    alert("すべてのデータを初期化しました。ページをリロードします。");
+    location.reload();
+}
+
+// ---- 過去データの自動引き継ぎ処理（マイグレーション） ----
+function migrateOldData() {
+    const defaultRecKey = `battle_records_${currentDataset}`;
+    const defaultMasterKey = `battle_master_${currentDataset}`;
+
+    if (localStorage.getItem(defaultRecKey)) return;
+
+    const oldRecKeys = [
+        "battle_records_v3_data",
+        "battle_records_responsive_data",
+        "battle_records_app_data",
+        "battle_records_data_v2",
+        "battle_records_data"
+    ];
+    const oldMasterKeys = [
+        "battle_records_v3_master",
+        "battle_records_responsive_master",
+        "battle_records_app_master",
+        "battle_master_list_v2",
+        "battle_master_list"
+    ];
+
+    for (let i = 0; i < oldRecKeys.length; i++) {
+        const oldData = localStorage.getItem(oldRecKeys[i]);
+        if (oldData && oldData !== "[]") {
+            localStorage.setItem(defaultRecKey, oldData);
+            const oldMaster = localStorage.getItem(oldMasterKeys[i]);
+            if (oldMaster) localStorage.setItem(defaultMasterKey, oldMaster);
+            break;
+        }
+    }
+}
+
+function initDatasetManagement() {
+    try {
+        const storedSets = localStorage.getItem(STORAGE_KEY_DATASETS);
+        if (storedSets) {
+            datasets = JSON.parse(storedSets);
+        } else {
+            datasets = ["メイン", "第2シーズン", "別ゲーム"];
+            localStorage.setItem(STORAGE_KEY_DATASETS, JSON.stringify(datasets));
+        }
+
+        const storedCurrent = localStorage.getItem(STORAGE_KEY_CURRENT_DATASET);
+        if (storedCurrent && datasets.includes(storedCurrent)) {
+            currentDataset = storedCurrent;
+        } else {
+            currentDataset = datasets[0] || "メイン";
+            localStorage.setItem(STORAGE_KEY_CURRENT_DATASET, currentDataset);
+        }
+    } catch (e) {
+        console.error("データ群の初期化失敗", e);
+    }
+
+    migrateOldData();
+    renderDatasetSelector();
+}
+
+function renderDatasetSelector() {
+    const select = document.getElementById("datasetSelect");
+    select.innerHTML = "";
+    datasets.forEach(name => {
+        const opt = document.createElement("option");
+        opt.value = name;
+        opt.textContent = name;
+        if (name === currentDataset) opt.selected = true;
+        select.appendChild(opt);
+    });
+}
+
+function onDatasetChange() {
+    const nextDataset = document.getElementById("datasetSelect").value;
+    currentDataset = nextDataset;
+    localStorage.setItem(STORAGE_KEY_CURRENT_DATASET, currentDataset);
+    cancelEdit();
+    loadFromStorage();
+    updateDatalist();
+    updateFilterOptions();
+    renderHistories();
+    calculate();
+    resetRange();
+}
+
+function addNewDataset() {
+    const name = prompt("新しいデータ群（シーズン・ゲーム名など）の名前を入力してください:");
+    if (!name || !name.trim()) return;
+    const cleanName = name.trim();
+
+    if (datasets.includes(cleanName)) {
+        alert("同名のデータ群が既に存在します。");
+        return;
+    }
+
+    datasets.push(cleanName);
+    currentDataset = cleanName;
+    localStorage.setItem(STORAGE_KEY_DATASETS, JSON.stringify(datasets));
+    localStorage.setItem(STORAGE_KEY_CURRENT_DATASET, currentDataset);
+
+    renderDatasetSelector();
+    onDatasetChange();
+}
+
+function renameDataset() {
+    const newName = prompt(`「${currentDataset}」の新しい名前を入力してください:`, currentDataset);
+    if (!newName || !newName.trim() || newName.trim() === currentDataset) return;
+    const cleanName = newName.trim();
+
+    if (datasets.includes(cleanName)) {
+        alert("その名前は既に使用されています。");
+        return;
+    }
+
+    const oldRecKey = `battle_records_${currentDataset}`;
+    const oldMasterKey = `battle_master_${currentDataset}`;
+    const newRecKey = `battle_records_${cleanName}`;
+    const newMasterKey = `battle_master_${cleanName}`;
+
+    localStorage.setItem(newRecKey, localStorage.getItem(oldRecKey) || "[]");
+    localStorage.setItem(newMasterKey, localStorage.getItem(oldMasterKey) || "[]");
+    localStorage.removeItem(oldRecKey);
+    localStorage.removeItem(oldMasterKey);
+
+    const idx = datasets.indexOf(currentDataset);
+    if (idx !== -1) datasets[idx] = cleanName;
+    currentDataset = cleanName;
+
+    localStorage.setItem(STORAGE_KEY_DATASETS, JSON.stringify(datasets));
+    localStorage.setItem(STORAGE_KEY_CURRENT_DATASET, currentDataset);
+
+    renderDatasetSelector();
+}
+
+function getStorageKeys() {
+    return {
+        records: `battle_records_${currentDataset}`,
+        master: `battle_master_${currentDataset}`,
+        filterC: `battle_filter_c_${currentDataset}`,
+        filterD: `battle_filter_d_${currentDataset}`
+    };
+}
+
+function loadFromStorage() {
+    const keys = getStorageKeys();
+    try {
+        const storedRecords = localStorage.getItem(keys.records);
+        records = storedRecords ? JSON.parse(storedRecords) : [];
+
+        const storedMaster = localStorage.getItem(keys.master);
+        masterList = storedMaster ? new Set(JSON.parse(storedMaster)) : new Set();
+    } catch (e) {
+        console.error("ストレージ読み込み失敗", e);
+        records = [];
+        masterList = new Set();
+    }
+}
+
+function saveToStorage() {
+    const keys = getStorageKeys();
+    try {
+        localStorage.setItem(keys.records, JSON.stringify(records));
+        localStorage.setItem(keys.master, JSON.stringify(Array.from(masterList)));
+    } catch (e) {
+        console.error("ストレージ保存失敗", e);
+    }
+}
+
+function switchTab(tabKey, title) {
+    if (window.innerWidth >= 768) return;
+
+    document.querySelectorAll(".tab-content").forEach(el => el.classList.remove("active"));
+    document.querySelectorAll(".tab-btn").forEach(el => el.classList.remove("active"));
+
+    document.getElementById(`tab-${tabKey}`).classList.add("active");
+
+    const btns = document.querySelectorAll(".tab-btn");
+    const tabOrder = ["record", "stats", "charts", "history"];
+    const idx = tabOrder.indexOf(tabKey);
+    if (idx !== -1) btns[idx].classList.add("active");
+
+    if (tabKey === "charts") {
+        setTimeout(updateCharts, 50);
+    }
+}
+
+function updateDatalist() {
+    const datalist = document.getElementById("masterListOptions");
+    datalist.innerHTML = "";
+    masterList.forEach(item => {
+        const opt = document.createElement("option");
+        opt.value = item;
+        datalist.appendChild(opt);
+    });
+}
+
+function submitData() {
+    const b = document.getElementById("inputB").value;
+    const c = document.getElementById("inputC").value.trim();
+    const d = document.getElementById("inputD").value.trim();
+    const e = document.getElementById("inputE").value;
+    const gVal = document.getElementById("inputG").value;
+    const g = gVal !== "" ? parseFloat(gVal) : null;
+    const memo = document.getElementById("inputMemo").value.trim();
+
+    if (!c || !d) {
+        alert("自分と相手の項目を入力してください。");
+        return;
+    }
+
+    if (editingIndex !== null) {
+        records[editingIndex] = { b, c, d, e, g, memo };
+        cancelEdit();
+    } else {
+        records.push({ b, c, d, e, g, memo });
+        document.getElementById("inputD").value = "";
+        document.getElementById("inputG").value = "";
+        document.getElementById("inputMemo").value = "";
+    }
+
+    if (c) masterList.add(c);
+    if (d) masterList.add(d);
+
+    saveToStorage();
+    updateDatalist();
+    updateFilterOptions();
+    renderHistories();
+    calculate();
+    updateCharts();
+}
+
+function startEdit(index) {
+    editingIndex = index;
+    const r = records[index];
+
+    document.getElementById("inputB").value = r.b;
+    document.getElementById("inputC").value = r.c;
+    document.getElementById("inputD").value = r.d;
+    document.getElementById("inputE").value = r.e;
+    document.getElementById("inputG").value = r.g !== null && r.g !== undefined ? r.g : "";
+    document.getElementById("inputMemo").value = r.memo || "";
+
+    document.getElementById("formTitle").textContent = "対戦データの編集";
+    document.getElementById("submitBtn").textContent = "更新する";
+    document.getElementById("cancelBtn").style.display = "block";
+
+    if (window.innerWidth < 768) {
+        switchTab("record", "対戦記録");
+    }
+    document.getElementById("formCard").scrollIntoView({ behavior: "smooth" });
+}
+
+function cancelEdit() {
+    editingIndex = null;
+    document.getElementById("inputD").value = "";
+    document.getElementById("inputG").value = "";
+    document.getElementById("inputMemo").value = "";
+    document.getElementById("formTitle").textContent = "試合結果を入力";
+    document.getElementById("submitBtn").textContent = "記録を追加";
+    document.getElementById("cancelBtn").style.display = "none";
+}
+
+function deleteRecord(index) {
+    if (editingIndex === index) cancelEdit();
+    records.splice(index, 1);
+    saveToStorage();
+    updateFilterOptions();
+    renderHistories();
+    calculate();
+    updateCharts();
+}
+
+function onFilterChange() {
+    const keys = getStorageKeys();
+    const valC = document.getElementById("filterSelectC").value;
+    const valD = document.getElementById("filterSelectD").value;
+    localStorage.setItem(keys.filterC, valC);
+    localStorage.setItem(keys.filterD, valD);
+    calculate();
+}
+
+function updateFilterOptions() {
+    const keys = getStorageKeys();
+    const selectC = document.getElementById("filterSelectC");
+    const selectD = document.getElementById("filterSelectD");
+
+    const savedC = localStorage.getItem(keys.filterC) || "";
+    const savedD = localStorage.getItem(keys.filterD) || "";
+
+    const currentC = selectC.value || savedC;
+    const currentD = selectD.value || savedD;
+
+    const cValues = new Set(records.map(r => r.c));
+    const dValues = new Set(records.map(r => r.d));
+
+    selectC.innerHTML = '<option value="">(すべて)</option>';
+    cValues.forEach(val => {
+        const opt = document.createElement("option");
+        opt.value = val;
+        opt.textContent = val;
+        if (val === currentC) opt.selected = true;
+        selectC.appendChild(opt);
+    });
+
+    selectD.innerHTML = '<option value="">(すべて)</option>';
+    dValues.forEach(val => {
+        const opt = document.createElement("option");
+        opt.value = val;
+        opt.textContent = val;
+        if (val === currentD) opt.selected = true;
+        selectD.appendChild(opt);
+    });
+}
+
+function formatPercent(num) {
+    if (isNaN(num) || num === null) return "-";
+    return (num * 100).toFixed(1) + "%";
+}
+
+function calculate() {
+    const filterC = document.getElementById("filterSelectC").value;
+    const filterD = document.getElementById("filterSelectD").value;
+
+    let condText = [];
+    if (filterC) condText.push(`自分: ${filterC}`);
+    if (filterD) condText.push(`相手: ${filterD}`);
+    document.getElementById("statsConditionText").textContent = condText.length > 0 ? `(${condText.join(" / ")})` : "(全試合)";
+
+    const filteredRows = records.filter(r => {
+        const matchC = !filterC || r.c === filterC;
+        const matchD = !filterD || r.d === filterD;
+        return matchC && matchD;
+    });
+
+    let total = filteredRows.length;
+    let sakiCount = 0, atoCount = 0;
+    let sakiWin = 0, atoWin = 0, winCount = 0;
+
+    filteredRows.forEach(r => {
+        if (r.b === "先") {
+            sakiCount++;
+            if (r.e === "〇") sakiWin++;
+        }
+        if (r.b === "後") {
+            atoCount++;
+            if (r.e === "〇") atoWin++;
+        }
+        if (r.e === "〇") winCount++;
+    });
+
+    document.getElementById("resJ3").textContent = total;
+    document.getElementById("resK3").textContent = sakiCount;
+    document.getElementById("resL3").textContent = atoCount;
+    document.getElementById("resM3").textContent = total > 0 ? formatPercent(sakiCount / total) : "-";
+    document.getElementById("resN3").textContent = sakiCount > 0 ? formatPercent(sakiWin / sakiCount) : "-";
+    document.getElementById("resO3").textContent = atoCount > 0 ? formatPercent(atoWin / atoCount) : "-";
+    document.getElementById("resP3").textContent = total > 0 ? formatPercent(winCount / total) : "-";
+
+    let groupKey = "d";
+    let groupColName = "相手";
+    if (!filterC && filterD) {
+        groupKey = "c";
+        groupColName = "自分";
+    }
+
+    document.getElementById("detailTableTitle").textContent = `${groupColName}別成績`;
+    document.getElementById("detailHeaderCol").textContent = groupColName;
+
+    const detailMap = new Map();
+    filteredRows.forEach(r => {
+        const key = r[groupKey];
+        if (key) {
+            if (!detailMap.has(key)) {
+                detailMap.set(key, { j: 0, k: 0, l: 0, nNum: 0, oNum: 0, pNum: 0 });
+            }
+            const data = detailMap.get(key);
+            data.j++;
+            if (r.b === "先") {
+                data.k++;
+                if (r.e === "〇") data.nNum++;
+            }
+            if (r.b === "後") {
+                data.l++;
+                if (r.e === "〇") data.oNum++;
+            }
+            if (r.e === "〇") data.pNum++;
+        }
+    });
+
+    const tbody = document.getElementById("detailTableBody");
+    tbody.innerHTML = "";
+
+    if (detailMap.size === 0) {
+        tbody.innerHTML = '<tr><td colspan="8">データがありません</td></tr>';
+        return;
+    }
+
+    detailMap.forEach((data, dKey) => {
+        const tr = document.createElement("tr");
+        const mVal = data.j > 0 ? formatPercent(data.k / data.j) : "-";
+        const nVal = data.k > 0 ? formatPercent(data.nNum / data.k) : "-";
+        const oVal = data.l > 0 ? formatPercent(data.oNum / data.l) : "-";
+        const pVal = data.j > 0 ? formatPercent(data.pNum / data.j) : "-";
+
+        tr.innerHTML = `
+            <td>${dKey}</td>
+            <td>${data.j}</td>
+            <td>${data.k}</td>
+            <td>${data.l}</td>
+            <td>${mVal}</td>
+            <td>${nVal}</td>
+            <td>${oVal}</td>
+            <td>${pVal}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+function createHistoryItemHtml(r, realIdx) {
+    const gText = r.g !== null && r.g !== undefined ? ` [Pt: ${r.g}]` : "";
+    const memoHtml = r.memo ? `<div class="history-memo">💬 ${r.memo}</div>` : "";
+    return `
+        <div class="history-info">
+            <span>#${realIdx + 1} [${r.b}] ${r.c} vs ${r.d} : <strong>${r.e}</strong>${gText}</span>
+            ${memoHtml}
+        </div>
+        <div class="history-actions">
+            <button type="button" class="edit-btn" onclick="startEdit(${realIdx})">編集</button>
+            <button type="button" class="delete-btn" onclick="deleteRecord(${realIdx})">削除</button>
+        </div>
+    `;
+}
+
+function renderHistories() {
+    const recentList = document.getElementById("recentHistoryList");
+    const fullListMobile = document.getElementById("fullHistoryListMobile");
+    const fullListDesktop = document.getElementById("fullHistoryListDesktop");
+
+    recentList.innerHTML = "";
+    fullListMobile.innerHTML = "";
+    fullListDesktop.innerHTML = "";
+
+    if (records.length === 0) {
+        const emptyHtml = '<div style="font-size:0.8rem; color:#888; padding: 6px 0;">履歴がありません</div>';
+        recentList.innerHTML = emptyHtml;
+        fullListMobile.innerHTML = emptyHtml;
+        fullListDesktop.innerHTML = emptyHtml;
+        return;
+    }
+
+    const reversed = records.slice().reverse();
+
+    reversed.slice(0, 5).forEach((r, idx) => {
+        const realIdx = records.length - 1 - idx;
+        const div = document.createElement("div");
+        div.className = "history-item";
+        div.innerHTML = createHistoryItemHtml(r, realIdx);
+        recentList.appendChild(div);
+    });
+
+    reversed.forEach((r, idx) => {
+        const realIdx = records.length - 1 - idx;
+        const html = createHistoryItemHtml(r, realIdx);
+
+        const divM = document.createElement("div");
+        divM.className = "history-item";
+        divM.innerHTML = html;
+        fullListMobile.appendChild(divM);
+
+        const divD = document.createElement("div");
+        divD.className = "history-item";
+        divD.innerHTML = html;
+        fullListDesktop.appendChild(divD);
+    });
+}
+
+function resetRange() {
+    document.getElementById("rangeStart").value = "";
+    document.getElementById("rangeEnd").value = "";
+    updateCharts();
+}
+
+function updateCharts() {
+    if (records.length === 0) {
+        if (pieChartInstance) pieChartInstance.destroy();
+        if (lineChartInstance) lineChartInstance.destroy();
+        return;
+    }
+
+    const b2Val = document.getElementById("rangeStart").value;
+    const c2Val = document.getElementById("rangeEnd").value;
+
+    if ((b2Val === "" && c2Val !== "") || (b2Val !== "" && c2Val === "")) {
+        return;
+    }
+
+    let startIdx = 0;
+    let endIdx = records.length - 1;
+
+    if (b2Val !== "" && c2Val !== "") {
+        const s = parseInt(b2Val, 10) - 1;
+        const e = parseInt(c2Val, 10) - 1;
+        if (!isNaN(s) && !isNaN(e) && s <= e && s >= 0) {
+            startIdx = s;
+            endIdx = Math.min(e, records.length - 1);
+        } else {
+            return;
+        }
+    }
+
+    // 円グラフ
+    const targetSlice = records.slice(startIdx, endIdx + 1);
+    const countMap = {};
+    let totalCount = 0;
+
+    targetSlice.forEach(r => {
+        if (r.d) {
+            countMap[r.d] = (countMap[r.d] || 0) + 1;
+            totalCount++;
+        }
+    });
+
+    const sortedEntries = Object.entries(countMap).sort((a, b) => b[1] - a[1]);
+
+    const pieLabels = [];
+    const pieCounts = [];
+    const pieBgColors = [];
+    let otherCount = 0;
+
+    sortedEntries.forEach(([label, count]) => {
+        const ratio = totalCount > 0 ? (count / totalCount) : 0;
+        if (ratio > 0.05) {
+            pieLabels.push(label);
+            pieCounts.push(count);
+            pieBgColors.push(paleColors[(pieLabels.length - 1) % paleColors.length]);
+        } else {
+            otherCount += count;
+        }
+    });
+
+    if (otherCount > 0) {
+        pieLabels.push("その他");
+        pieCounts.push(otherCount);
+        pieBgColors.push(otherColor);
+    }
+
+    const pieCtx = document.getElementById("pieChart").getContext("2d");
+    if (pieChartInstance) pieChartInstance.destroy();
+
+    pieChartInstance = new Chart(pieCtx, {
+        type: "pie",
+        data: {
+            labels: pieLabels,
+            datasets: [{
+                data: pieCounts,
+                backgroundColor: pieBgColors,
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: "bottom" },
+                tooltip: {
+                    callbacks: {
+                        label: function(ctx) {
+                            const val = ctx.parsed;
+                            const pct = totalCount > 0 ? ((val / totalCount) * 100).toFixed(1) : 0;
+                            return ` ${ctx.label}: ${val}件 (${pct}%)`;
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    // 折れ線グラフ
+    const lineLabels = [];
+    const lineValues = [];
+    let cumulativeWins = 0;
+
+    records.forEach((r, idx) => {
+        lineLabels.push(`${idx + 1}`);
+        if (r.g !== null && r.g !== undefined) {
+            lineValues.push(r.g);
+        } else {
+            if (r.e === "〇") cumulativeWins++;
+            lineValues.push(parseFloat(((cumulativeWins / (idx + 1)) * 100).toFixed(1)));
+        }
+    });
+
+    const lineCtx = document.getElementById("lineChart").getContext("2d");
+    if (lineChartInstance) lineChartInstance.destroy();
+
+    const tickInterval = Math.max(1, Math.ceil(records.length / 10));
+
+    lineChartInstance = new Chart(lineCtx, {
+        type: "line",
+        data: {
+            labels: lineLabels,
+            datasets: [{
+                data: lineValues,
+                borderColor: "#3182ce",
+                backgroundColor: "rgba(49, 130, 206, 0.1)",
+                tension: 0.2,
+                pointRadius: records.length > 30 ? 1 : 3,
+                fill: true
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false }
+            },
+            scales: {
+                x: {
+                    ticks: {
+                        callback: function(val, index) {
+                            return index % tickInterval === 0 ? this.getLabelForValue(val) : "";
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
+// 初期化実行
+initDatasetManagement();
+loadFromStorage();
+updateDatalist();
+updateFilterOptions();
+renderHistories();
+calculate();
+updateCharts();
+</script>
+
+</body>
+</html>
